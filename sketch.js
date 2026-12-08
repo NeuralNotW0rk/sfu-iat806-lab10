@@ -7,59 +7,71 @@
 // The three places you can change it:
 //
 //   1. STATES   → the STATES list, the switch in update(), and show()
-//   2. TARGET   → draw() decides what the creatures react to
+//   2. TARGET   → each personality's findTarget() (creature.js)
+//                 decides what the creatures react to
 //   3. PERSONALITIES → personalities.js. How each kind of creature
 //                     chases, flees, and what colour it is.
 // ------------------------------------------------------------
 
+const creatureCount = 40;
+const annoyedCount = 3;
+
+// sound (same settings as assignment 02)
+const baseGain = 0.5;
+const freqBase = 200;
+const freqMin = 200;
+const freqMax = 800;
 
 let creatures = [];
-let enemy;
 let bounds; // the walls the ball creatures bounce off
+let audio;
 
 function setup() {
   let canvas = createCanvas(600, 400);
   canvas.parent("sketch-holder"); // put the canvas inside <div id="sketch-holder">
 
-  enemy = new Ball();
+  audio = new AudioEngine(baseGain, freqBase, freqMin, freqMax);
+  audio.mapPan(0, width);         // left/right = left/right speaker
+  audio.adaptGain(creatureCount); // more creatures = quieter bumps
 
   // a box the size of the canvas, centred on it
   bounds = new Box(createVector(width / 2, height / 2), width, height);
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < annoyedCount; i++) {
     creatures.push(
-      new BallCreature(createVector(random(width), random(height)), randomPersonality()),
+      new BallCreature(createVector(random(width), random(height)), new Annoyed(), audio),
     );
   }
+  for (let i = 0; i < creatureCount - annoyedCount; i++) {
+    creatures.push(
+      new BallCreature(createVector(random(width), random(height)), randomPersonality(), audio),
+    );
+  }
+
+  // heavier = lower pitch, from the lightest to the heaviest creature
+  let masses = creatures.map((c) => c.mass);
+  audio.mapFrequency(max(masses), min(masses));
 }
 
 function draw() {
   background(240);
 
-  // what do the creatures react to? Pick one:
-  //let target = { x: mouseX, y: mouseY }; // the mouse
-  let target = createVector(mouseX, mouseY);
-  // let target = { x: enemy.x, y: enemy.y }; // the red ball
-
-  for (let c of creatures) {
-    c.update(target);
-    bounds.checkCollision(c);
-    c.show(target);
+  // each creature's personality decides what it reacts to
+  for (let i = 0; i < creatures.length; i++) {
+    creatures[i].update(creatures);
+    if (bounds.checkCollision(creatures[i])) {
+      creatures[i].ping();
+    }
+    for (let j = i + 1; j < creatures.length; j++) {
+      if (creatures[i].checkCollision(creatures[j])) {
+        creatures[i].ping();
+        creatures[j].ping();
+      }
+    }
+    creatures[i].show();
   }
-
-  // the red ball. Uncomment to see it.
-  // enemy.move();
-  // enemy.show();
-
-  noStroke();
-  fill(0);
-  textSize(12);
-  text("move the mouse near them · click to scare them", 10, 20);
 }
 
+// browsers only allow sound after the user clicks on the page
 function mousePressed() {
-  for (let c of creatures) {
-    if (c.position.dist(createVector(mouseX, mouseY)) < 150) {
-      c.state = STATES.fleeing;
-    }
-  }
+  Tone.start();
 }

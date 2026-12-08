@@ -3,6 +3,7 @@ const STATES = {
   wandering: "wandering",
   chasing: "chasing",
   fleeing: "fleeing",
+  scaring: "scaring", // a short burst that scares off nearby creatures
 };
 
 class Box {
